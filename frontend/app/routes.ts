@@ -32,6 +32,7 @@ export default [
     ),
     route("my-tasks", "routes/dashboard/my-tasks.tsx"),
     route("members", "routes/dashboard/members.tsx"),
+    route("achieved", "routes/dashboard/archived.tsx"),
   ]),
 
   route(
@@ -41,5 +42,6 @@ export default [
 
   layout("routes/user/user-layout.tsx", [
     route("user/profile", "routes/user/profile.tsx"),
+    route("settings", "routes/user/settings.tsx"),
   ]),
 ] satisfies RouteConfig;
