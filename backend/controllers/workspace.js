@@ -379,7 +379,7 @@ const inviteUserToWorkspace = async (req, res) => {
       { expiresIn: "7d" }
     );
 
-    await WorkspaceInvite.create({
+    const invite = await WorkspaceInvite.create({
       user: existingUser._id,
       workspaceId: workspaceId,
       token: inviteToken,
@@ -394,14 +394,21 @@ const inviteUserToWorkspace = async (req, res) => {
       <p>Click here to join: <a href="${invitationLink}">${invitationLink}</a></p>
     `;
 
-    await sendEmail(
+    const accepted = await sendEmail(
       email,
       "You have been invited to join a workspace",
       emailContent
     );
 
+    if (!accepted) {
+      await WorkspaceInvite.deleteOne({ _id: invite._id });
+      return res.status(502).json({
+        message: "Failed to send invitation email. Please try again.",
+      });
+    }
+
     res.status(200).json({
-      message: "Invitation sent successfully",
+      message: "Invitation queued for delivery",
     });
   } catch (error) {
     console.log(error);

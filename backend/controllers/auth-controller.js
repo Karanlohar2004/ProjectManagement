@@ -257,7 +257,7 @@ const resetPasswordRequest = async (req, res) => {
       { expiresIn: "15m" }
     );
 
-    await Verification.create({
+    const reset = await Verification.create({
       userId: user._id,
       token: resetPasswordToken,
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
@@ -270,7 +270,8 @@ const resetPasswordRequest = async (req, res) => {
     const isEmailSent = await sendEmail(email, emailSubject, emailBody);
 
     if (!isEmailSent) {
-      return res.status(500).json({
+      await Verification.deleteOne({ _id: reset._id });
+      return res.status(502).json({
         message: "Failed to send reset password email",
       });
     }
