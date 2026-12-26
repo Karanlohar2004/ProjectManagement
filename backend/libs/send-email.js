@@ -1,41 +1,48 @@
-import sgMail from "@sendgrid/mail";
-import dotenv from "dotenv";
-
-dotenv.config();
-
-const apiKey = process.env.SEND_GRID_API?.trim() || process.env.SENDGRID_API_KEY?.trim();
-const fromEmail = process.env.FROM_EMAIL?.trim();
+import "dotenv/config";
 
 export const sendEmail = async (to, subject, html) => {
-  if (!apiKey || !fromEmail) {
-    console.error("SendGrid configuration missing", {
-      missingApiKey: !apiKey,
-      missingFromEmail: !fromEmail,
+  const key = process.env.BREVO_API_KEY?.trim();
+  const sender = process.env.FROM_EMAIL?.trim();
+  if (!key || !sender) {
+    console.error("Brevo configuration missing", {
+      missingKey: !key,
+      missingSender: !sender,
     });
     return false;
   }
 
   try {
-    sgMail.setApiKey(apiKey);
-    const [response] = await sgMail.send({
-      to,
-      from: { email: fromEmail, name: "TaskHub" },
-      subject,
-      html,
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        "api-key": key,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: "TaskHub", email: sender },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+      }),
     });
 
-    console.info("SendGrid response", {
-      status: response.statusCode,
-      messageId: response.headers?.["x-message-id"],
-    });
-    return response.statusCode === 202;
+    const result = await response.json().catch(() => null);
+    if (response.status !== 201 || !result?.messageId) {
+      console.error("Brevo email rejected", {
+        status: response.status,
+        code: result?.code,
+      });
+      return false;
+    }
+
+    console.info("Brevo email accepted", { messageId: result.messageId });
+    return true;
   } catch (error) {
-    console.error("SendGrid request failed", {
-      status: error.response?.statusCode ?? error.code,
-      errors: error.response?.body?.errors?.map(({ field, message }) => ({
-        field, message,
-      })),
-    });
+    // Never log request headers or HTML containing account tokens.
+    console.error("Brevo request failed", { reason: error.name });
     return false;
   }
 };
